@@ -27,22 +27,23 @@ sunrise_booking_api/   application package
   routes.py            GET /slots, POST /bookings, DELETE /bookings/{id}
   schedule.py          fixed daily schedule + slot bootstrap
 tests/                 pytest suite (uses a temporary database)
-requirements.txt       pinned dependencies
+uv.lock              pinned dependencies (uv lock)
 ```
 
 ## Installation and execution
 
 ```bash
-python3 -m venv venv
-source venv/bin/activate
-pip install -r requirements.txt
+uv sync
 
 # start the server (database defaults to ./sunrise_booking.db)
-uvicorn sunrise_booking_api.main:app --reload
+uv run uvicorn sunrise_booking_api.main:app --reload
 
 # run the tests (uses a temporary database via tests/conftest.py)
-python3 -m pytest
+uv run pytest -q
 ```
+
+Dependencies are declared in `pyproject.toml` and locked in `uv.lock`;
+`uv sync` creates the `.venv` managed by uv.
 
 To use a different database file, set the `DATABASE_PATH` environment
 variable before starting the app.
