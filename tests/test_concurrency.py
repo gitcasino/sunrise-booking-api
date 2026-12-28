@@ -4,7 +4,9 @@ from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 
 from fastapi.testclient import TestClient
+from sqlalchemy import text
 
+from sunrise_booking_api import database
 from sunrise_booking_api.main import app
 
 
@@ -40,6 +42,17 @@ def test_twenty_concurrent_requests_one_winner(client):
     assert codes.count(201) == 1
     assert codes.count(409) == 19
 
+    # Exactly one confirmed booking exists for the contested slot.
+    with database.engine.connect() as conn:
+        count = conn.execute(
+            text(
+                "SELECT COUNT(*) FROM bookings "
+                "WHERE slot_id = :slot_id AND status = 'confirmed'"
+            ),
+            {"slot_id": slot_id},
+        ).scalar()
+    assert count == 1
+
 
 def test_twenty_concurrent_requests_same_key(client):
     """20 identical requests sharing one idempotency key."""
@@ -65,3 +78,18 @@ def test_twenty_concurrent_requests_same_key(client):
     assert codes.count(200) == 19
     ids = {r.json()["id"] for r in responses}
     assert len(ids) == 1
+
+    # All 20 responses are identical (same booking returned).
+    first_body = responses[0].json()
+    assert all(r.json() == first_body for r in responses)
+
+    # Exactly one database row exists for the shared idempotency key.
+    with database.engine.connect() as conn:
+        count = conn.execute(
+            text(
+                "SELECT COUNT(*) FROM bookings "
+                "WHERE idempotency_key = :key"
+            ),
+            {"key": "k-idem-conc-2"},
+        ).scalar()
+    assert count == 1
